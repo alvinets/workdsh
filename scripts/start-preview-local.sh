@@ -59,14 +59,34 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [ -d "$WEB_DIR" ] || die "apps/web not found; this launcher expects the apps/web layout"
 
-# ── stop any previous instance ────────────────────────────────────────────────
-# Skippable: the two spaces run side by side on separate DSH_HOMEs, and this
-# sweep is a single-instance restart that would kill whichever is already up.
+# ── stop the previous instance on this port only ──────────────────────────────
+# Both spaces use --profile preview, so a cmdline sweep would kill the other.
 if [ "${WORKDSH_PREVIEW_KEEP_RUNNING:-0}" != "1" ]; then
-    pkill -9 -f "dsh.*--profile preview" 2>/dev/null
-    pkill -9 -f "dsh/bin.js.*--profile preview" 2>/dev/null
-    pkill -9 -f "start-preview[.]mjs" 2>/dev/null
-    sleep 2
+    port="$WORKDSH_PREVIEW_PORT"
+    pids=()
+    for pid in $(ss -tlnpH "sport = :$port" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u); do
+        pids+=("$pid")
+    done
+    if [ ${#pids[@]} -eq 0 ]; then
+        for env_file in /proc/[0-9]*/environ; do
+            [ -r "$env_file" ] || continue
+            if tr '\0' '\n' < "$env_file" 2>/dev/null | grep -qx "WORKDSH_PREVIEW_PORT=$port"; then
+                pid="${env_file#/proc/}"; pids+=("${pid%%/*}")
+            fi
+        done
+    fi
+    for pid in "${pids[@]}"; do
+        ppid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')"
+        kill -TERM "$pid" ${ppid:+"$ppid"} 2>/dev/null || true
+    done
+    for _ in $(seq 1 20); do
+        alive=0
+        for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && alive=1; done
+        [ "$alive" = 0 ] && break
+        sleep 0.25
+    done
+    for pid in "${pids[@]}"; do kill -KILL "$pid" 2>/dev/null || true; done
+    unset port pids pid ppid env_file alive
 fi
 
 # ── workspace dependencies (the CLI comes from here) ───────────────────────────
