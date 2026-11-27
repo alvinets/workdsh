@@ -71,6 +71,15 @@ function Account(_props: PropsRuntime<'settings.section'>) {
     } catch (cause) { setError(cause instanceof Error ? cause.message : '退出失败，请重试。'); }
     finally { setBusy(false); }
   };
+  const connectEnterprise = async () => {
+    let gateway = false;
+    try {
+      const response = await fetch('/settings/state', { credentials: 'same-origin', signal: AbortSignal.timeout(3000) });
+      const value = response.ok ? await response.json() as { space?: { id?: string } } : undefined;
+      gateway = value?.space?.id === 'personal' || value?.space?.id === 'enterprise';
+    } catch { gateway = false; }
+    window.location.assign(gateway ? '/switch' : 'workdsh://entry');
+  };
   return <section style={style} data-testid="enterprise-account">
     <h1 style={{ fontSize: 24, marginTop: 0 }}>企业账号</h1>
     <p style={{ color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.7 }}>查看当前登录的企业成员信息。</p>
@@ -84,7 +93,7 @@ function Account(_props: PropsRuntime<'settings.section'>) {
         </dl>
       </div>
       <button style={{ ...button, marginTop: 16 }} disabled={busy} onClick={() => void logout()}>{busy ? '正在退出…' : '退出企业账号'}</button>
-    </> : <div><p>企业插件已安装。连接公司后台并登录后，才会启用企业账号和权限。个人数据不会自动复制到企业空间。</p><button style={button} onClick={() => window.location.assign('workdsh://entry')}>连接企业</button></div>}
+    </> : <div><p>企业插件已安装。连接公司后台并登录后，才会启用企业账号和权限。个人数据不会自动复制到企业空间。</p><button style={button} onClick={() => void connectEnterprise()}>连接企业</button></div>}
     {desktop && account && <section aria-label="企业正文同步" style={{ marginTop: 24 }}>
       <h2 style={{ fontSize: 18 }}>企业正文同步</h2>
       <p style={{ lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)' }}>同步用户与助手已显示的文字；不上传思考、工具轨迹或附件。失败时本地记录保留，可重试。已同步正文由本组织有权限的管理员只读查看。</p>
