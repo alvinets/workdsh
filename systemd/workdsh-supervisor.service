@@ -1,0 +1,19 @@
+[Unit]
+Description=WorkDSH dual-profile supervisor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=WORKDSH_UNDER_SYSTEMD=1
+WorkingDirectory=/home/kzhy/Desktop/HaoWise/projects/WorkDSH
+ExecStart=/bin/bash /home/kzhy/Desktop/HaoWise/projects/WorkDSH/start.sh
+ExecStop=/usr/bin/env WORKDSH_SYSTEMD_STOP=1 /bin/bash /home/kzhy/Desktop/HaoWise/projects/WorkDSH/stop.sh
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
