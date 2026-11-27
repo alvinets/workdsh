@@ -12,12 +12,13 @@ import { mountNativeWorkbenchInstallationHost } from './runtime/native-installat
 import { registerWorkbenchDevelopmentTools } from './runtime/development-tools.js';
 import {mountWorkbenchCreationHost} from './runtime/creation-host.js';
 import {mountWorkbenchShortcutsHost} from './runtime/shortcuts-host.js';
+import {mountWorkbenchToolGate} from './runtime/tool-gate.js';
 
 const semver=createRequire(import.meta.url)('semver') as {
   satisfies(version:string,range:string,options:{includePrerelease:boolean}):boolean;
 };
 export const name='workdsh-workbenches';
-export const inject=['profileContext','loader','storageDomain','connection','workdshIdentity','workdshAccess','sessionController','workspaceController','tools'];
+export const inject=['profileContext','loader','storageDomain','connection','workdshIdentity','workdshAccess','sessionController','workspaceController','tools','agents'];
 export async function apply(ctx:Context) {
   const kernel=getDshRuntimeVersion();
   const isCompatible = (descriptor: import('workdsh-contracts').WorkbenchDescriptor) =>
@@ -33,6 +34,7 @@ export async function apply(ctx:Context) {
   const nativeInstallation = await mountNativeWorkbenchInstallationHost(ctx,registration.directory,authoring.development,authoring.requirements,registration.archives,isCompatible,cordisVersion);
   await mountWorkbenchAcceptanceHost(ctx,authoring.development,authoring.requirements,registration.directory,registration.archives,registration.registration,isCompatible);
   registerWorkbenchDevelopmentTools(ctx,await mountWorkbenchDevelopmentTimingHost(ctx,registration.directory,authoring.development,authoring.requirements,nativeInstallation));
+  mountWorkbenchToolGate(ctx);
   await mountWorkbenchActivationHost(ctx,registration.directory,registration.archives,authoring.development,isCompatible,imports.verifyOfflineAssociation);
   await mountWorkbenchCatalogHost(ctx,registration.directory,registration.archives,registration.registration,isCompatible);
 }
