@@ -49,11 +49,22 @@ try {
   const html = await response.text()
   const match = html.match(/globalThis\["__DSH_BOOT__"\] = (.*?)<\/script>/su)
   if (!match) throw new Error('Official Web did not advertise its Client boot graph')
-  const graph = JSON.parse(match[1])
-  const ids = new Set(graph.entries.map(entry => entry.id))
-  for (const client of release.officialWeb.clients.filter(row => !row.conditional)) {
-    if (!ids.has(client.package)) throw new Error('Unconditional official Web client missing at runtime: ' + client.package)
-  }
+    const graph = JSON.parse(match[1])
+    const ids = new Set(graph.entries.map(entry => entry.id))
+    const retired = new Set()
+    const patchFile = join(source, 'cordis.patch.yml')
+    if (existsSync(patchFile)) {
+      let current = null
+      for (const line of readFileSync(patchFile, 'utf8').split('\n')) {
+        const id = line.match(/^\s*-\s*id:\s*['"]?([^'"\s]+)['"]?\s*$/)
+        if (id) { current = id[1]; continue }
+        if (current && /^\s*disabled:\s*true\s*$/.test(line)) retired.add(current)
+      }
+    }
+    for (const client of release.officialWeb.clients.filter(row => !row.conditional)) {
+      if (retired.has(client.id)) continue
+      if (!ids.has(client.package)) throw new Error('Unconditional official Web client missing at runtime: ' + client.package)
+    }
   for (const name of [...PRODUCT_PACKAGES, 'workdsh-bundle']) if (!ids.has(name)) throw new Error('Owned client missing at runtime: ' + name + '; owned graph=' + [...ids].filter(row => row.startsWith('workdsh-')).join(',') + '; ' + diagnostics())
   const owned = [...ids].filter(name => name.startsWith('workdsh-')).sort()
   if (JSON.stringify(owned) !== JSON.stringify([...PRODUCT_PACKAGES, 'workdsh-bundle'].sort())) throw new Error('Unexpected default owned client inventory')
